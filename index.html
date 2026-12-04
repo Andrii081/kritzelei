@@ -174,6 +174,7 @@ button{touch-action:manipulation;cursor:pointer}
 .ctxmenu button:active{background:var(--line)}
 .ctxmenu button[disabled]{opacity:.38}
 .ctxmenu button.danger{color:#c62828}
+.tgrip{position:absolute;z-index:6;width:34px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:18px;touch-action:none;cursor:grab;box-shadow:0 4px 12px -4px rgba(0,0,0,.4);user-select:none;-webkit-user-select:none}
 .txtfmt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .txtsel{height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 10px;font-size:15px;max-width:150px}
 .fmtb[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -431,7 +432,7 @@ const SHAPE_KEYS=["circle","ellipse","rect","tri","arc","arrow","dim","adim"];
 const SHAPES_L=()=>SHAPE_KEYS.map(k=>[k,tt("sh_"+k)]);
 const SPINES=["#2747c4","#c2362b","#1d8a4b","#d98a00","#7a3fc0","#147f8a","#3b4a5e"];
 const ACC="#2747c4";
-const APP_VER="v42";
+const APP_VER="v43";
 const JSQR_URL="jsQR.min.js";
 const PDFJS_URL="pdf.min.js";
 const PDFJS_WORKER_URL="pdf.worker.min.js";
@@ -1624,7 +1625,7 @@ function renderOptsInner(o){
   if(t==="shape") o.append(seg(shapeItems(SHAPES_L()),S.shape,v=>{ S.shape=v; clearArc(); clearPick(); savePrefs(); renderOpts(); },tt("shape")));
   if(["pen","hl","ln","shape","text"].includes(t)) o.append(colorRow(t==="hl"?"hl":"pen"));
   if(["pen","hl","ln","shape"].includes(t)) o.append(widthRow(t==="hl"?"hl":"pen"));
-  if(t==="text"){ o.append(h("button",{class:"btn primary",type:"button",id:"kbdBtn",title:KBT("hint"),onclick:()=>typeWithKeyboard()},"⌨ "+KBT("kbd"))); }
+  if(t==="text"){ o.append(h("button",{class:"btn primary",type:"button",id:"kbdBtn",title:KBT("hint"),"aria-pressed":String(!!textEd),onclick:()=>{ if(textEd){ finishText(); try{ document.activeElement&&document.activeElement.blur(); }catch(e){} } else typeWithKeyboard(); }},"⌨ "+KBT("kbd")+(textEd?" ✓":""))); }
   if(t==="text") o.append(textFormatBar());
   if(t==="ln"){
     o.append(...numField("lnLen",tt("length"),tt("cm"),S.lnLen,v=>{ const n=num(v); S.lnLen=(n!==null&&n>0)?Math.min(n,100):null; }));
@@ -1732,7 +1733,14 @@ function applyAction(a,isUndo){
   else if(a.k==="pg"){ const pg=pgById(a.pid); if(!pg) return; pg.strokes=(isUndo?a.before:a.after).slice(); touchPage(pg); }
   else if(a.k==="plist"){ setPlist(isUndo?a.before:a.after,false); }
   else if(a.k==="pprop"){ const pg=pgById(a.pid); if(pg) applyPageProp(pg,a.key,isUndo?a.before:a.after); }
+  else if(a.k==="multi"){ const l=isUndo?a.acts.slice().reverse():a.acts; for(const x of l) applyAction(x,isUndo); }
 }
+// two pages changed by one action (moving something from one page to another)
+function commitPages(list){ const acts=[]; for(const [pg,before] of list){ if(before.length===pg.strokes.length&&before.every((x,i)=>x===pg.strokes[i])) continue; acts.push({k:"pg",pid:pg.id,before,after:pg.strokes.slice()}); dirty.add(pg); autoGrow(pg); } if(!acts.length) return false; pushUndo(acts.length===1?acts[0]:{k:"multi",acts}); scheduleSave(); return true; }
+// the page under a screen point (between two pages: the nearer one)
+function pageAtClient(cx,cy){ let best=null, bd=1e9; for(const pg of S.pages){ if(!pg.el) continue; const r=pg.el.getBoundingClientRect(); if(r.bottom<-2000||r.top>innerHeight+2000) continue; const d=cy<r.top?r.top-cy:cy>r.bottom?cy-r.bottom:0; if(d<bd){ bd=d; best=pg; } } return best; }
+// offset that turns sheet units of page a into sheet units of page b
+function pageOffset(a,b){ const ra=a.el.getBoundingClientRect(), rb=b.el.getBoundingClientRect(), k=rb.width/W||1; return [(ra.left-rb.left)/k,(ra.top-rb.top)/k]; }
 function undo(){ finishText(); closePop(); clearSel(); const a=S.undo.pop(); if(!a) return; applyAction(a,true); S.redo.push(a); updateUndoBtns(); }
 function redo(){ finishText(); closePop(); clearSel(); const a=S.redo.pop(); if(!a) return; applyAction(a,false); S.undo.push(a); updateUndoBtns(); }
 function commitAdd(pg,it){ pg.strokes.push(it); if(pg.ctx) drawItem(pg.ctx,it); pushUndo({k:"add",pid:pg.id,s:it}); dirty.add(pg); autoGrow(pg); scheduleSave(); }
@@ -2750,7 +2758,7 @@ function abortAct(){
   if((a.mode==="selMove"||a.mode==="selScale")&&S.sel){ a.pg.hidden=null; redraw(a.pg); showSelection(); }
 }
 pagesEl.addEventListener("pointerdown",(e)=>{
-  if(e.target.closest(".selmenu, textarea, .pfoot, .addpage")) return;
+  if(e.target.closest(".selmenu, textarea, .tgrip, .pfoot, .addpage")) return;
   const el=e.target.closest(".page"); if(!el||!S.nb) return;
   if(e.pointerType==="mouse"&&e.button!==0) return;
   if(act||pinch) return;
@@ -2781,7 +2789,7 @@ pagesEl.addEventListener("pointerdown",(e)=>{
     return;
   }
   if(S.sel&&S.tool!=="lasso"&&S.sel.pg===pg&&!fingerNav&&pointInSelBox(pg,x,y)){ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} ensureCanvas(pg); act=a; lassoStart(a); return; }
-  if(textEd){ finishText(); if(S.tool==="text"||fingerNav) return; }
+  if(textEd&&!fingerNav){ finishText(); } // a finger only scrolls - the text box and the keyboard stay open
   if(pop) closePop();
   const arcWaiting=S.tool==="shape"&&S.arc&&S.arc.stage==="wait2";
   if(((S.tool==="ln"||S.tool==="shape")&&!arcWaiting)||fingerNav){
@@ -2802,7 +2810,7 @@ function startTool(a,e){
   switch(S.tool){
     case "an": return measureStart(a);
     case "lasso": return lassoStart(a);
-    case "text": a.mode="text"; return;
+    case "text": a.mode="text"; a.txtHit=hitAny(a.pg,a.x0,a.y0,tolU(a)*.5,["x"]); return;
     case "er": return eraseStart(a);
     case "ln": return lineStart(a);
     case "shape": return shapeStart(a);
@@ -2835,7 +2843,8 @@ function moveTool(a,e,x,y){
     case "erase": { const list=e.getCoalescedEvents?e.getCoalescedEvents():[]; for(const ev of (list.length?list:[e])){ const [ex,ey]=localPt(ev,a.rect,a.pg); eraseTo(a,ex,ey); } drawLiveSoon(); return; }
     case "measure": measureMove(a,x,y); return;
     case "lassoDraw": { const p=a.path, n=p.length; if(Math.hypot(x-p[n-2],y-p[n-1])>2) p.push(x,y); drawLiveSoon(); return; }
-    case "selMove": a.dx=x-a.x0; a.dy=y-a.y0; drawLiveSoon(); return;
+    case "selMove": selMoveAt(a,e.clientX,e.clientY); return;
+    case "text": if(a.txtHit&&Math.hypot(e.clientX-a.cx,e.clientY-a.cy)>8){ setSel(a.pg,[a.txtHit]); a.mode=null; lassoStart(a); if(a.mode==="selMove") selMoveAt(a,e.clientX,e.clientY); } return;
     case "selScale": { const bb=a.bb, hx=bb[2]-bb[0], hy=bb[3]-bb[1], L=hx*hx+hy*hy||1; a.s=clamp(((x-bb[0])*hx+(y-bb[1])*hy)/L,.05,20); drawLiveSoon(); return; }
     case "grab": grabMove(a,x,y); return;
     case "regionPt": { const R=S.sel&&S.sel.region; if(!R) return; R.poly[2*a.vi]=clamp(x,0,W); R.poly[2*a.vi+1]=clamp(y,0,pageH(a.pg)); regionBB(R,a.pg); if(!liveRaf) liveRaf=requestAnimationFrame(()=>{ liveRaf=0; showSelection(); }); return; }
@@ -2884,7 +2893,8 @@ pagesEl.addEventListener("pointerup",endPointer);
 pagesEl.addEventListener("pointercancel",endPointer);
 function drawLive(){
   const a=act; if(!a) return;
-  const ctx=overlay("live",a.pg); if(!ctx) return; const pg=a.pg, k=uiK(pg);
+  const tp=a.mode==="selMove"&&a.tpg?a.tpg:a.pg;
+  const ctx=overlay("live",tp); if(!ctx) return; const pg=tp, k=uiK(pg);
   if(a.mode==="stroke") drawItem(ctx,a.rec||a.stroke);
   else if(a.mode==="line"){ drawItem(ctx,a.stroke); const p=a.stroke.p; drawSnapMark(ctx,pg,a.s0Snap); drawSnapMark(ctx,pg,a.endSnap); if(p.length===6&&a.lenMm>1) drawLabel(ctx,pg,fmt1(a.lenMm/10,2)+" "+tt("cm")+" · "+fmt1(a.deg,1)+"°",p[3],p[4]); }
   else if(a.mode==="shape"||a.mode==="arc2"){
@@ -2895,7 +2905,7 @@ function drawLive(){
   else if(a.mode==="erase"&&a.er){ ctx.save(); ctx.strokeStyle="rgba(40,60,110,.6)"; ctx.lineWidth=1.5/k; ctx.beginPath(); ctx.arc(a.er[0],a.er[1],ER_R[S.erSize],0,6.283); ctx.stroke(); ctx.restore(); }
   else if(a.mode==="lassoDraw"){ const p=a.path; ctx.save(); ctx.strokeStyle=ACC; ctx.fillStyle="rgba(39,71,196,.06)"; ctx.lineWidth=1.6/k; ctx.setLineDash([7/k,5/k]); ctx.beginPath(); ctx.moveTo(p[0],p[1]); for(let i=2;i<p.length;i+=2) ctx.lineTo(p[i],p[i+1]); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   else if(a.mode==="selMove"||a.mode==="selScale"){
-    const s=a.mode==="selScale"?(a.s||1):1, dx=a.mode==="selMove"?(a.dx||0):0, dy=a.mode==="selMove"?(a.dy||0):0, ox=a.bb[0], oy=a.bb[1];
+    const s=a.mode==="selScale"?(a.s||1):1, off=tp!==a.pg?pageOffset(a.pg,tp):[0,0], dx=a.mode==="selMove"?(a.dx||0)+off[0]:0, dy=a.mode==="selMove"?(a.dy||0)+off[1]:0, ox=a.bb[0], oy=a.bb[1];
     for(const it of S.sel.items) drawItem(ctx,mapItem(it,s,ox,oy,dx,dy));
     const b=a.bb; drawSelBox(ctx,pg,[(b[0]-ox)*s+ox+dx,(b[1]-oy)*s+oy+dy,(b[2]-ox)*s+ox+dx,(b[3]-oy)*s+oy+dy]);
   }
@@ -3372,7 +3382,24 @@ function lassoEnd(a){
   if(x1-x0<10&&y1-y0<10){ const it=hitAny(a.pg,a.x0,a.y0,tolU(a)); if(it) setSel(a.pg,[it]); return; }
   const items=a.pg.strokes.filter(it=>insideLasso(it,p)), region=regionOf(a.pg,p); if(items.length||region) setSel(a.pg,items,region);
 }
+// the pointer position is taken from the page as it is now (the sheet may have scrolled while dragging)
+function selMoveAt(a,cx,cy){
+  const r=a.pg.el.getBoundingClientRect(), k=r.width/W; a.lcx=cx; a.lcy=cy;
+  a.dx=(cx-r.left)/k-a.x0; a.dy=(cy-r.top)/k-a.y0;
+  const t=pageAtClient(cx,cy); a.tpg=t&&t!==a.pg?t:null; if(a.tpg) ensureCanvas(a.tpg);
+  drawLiveSoon(); selAutoScroll(a);
+}
+// near the top / bottom edge the sheet scrolls by itself, so other pages can be reached while dragging
+function selAutoScroll(a){
+  if(a.asT) return;
+  a.asT=setInterval(()=>{ if(act!==a||a.mode!=="selMove"){ clearInterval(a.asT); a.asT=0; return; }
+    const sr=scroller.getBoundingClientRect(), y=a.lcy, edge=70; let v=0;
+    if(y<sr.top+edge) v=-Math.ceil((sr.top+edge-y)/4); else if(y>sr.bottom-edge) v=Math.ceil((y-(sr.bottom-edge))/4);
+    if(v){ scroller.scrollTop+=Math.max(-40,Math.min(40,v)); selMoveAt(a,a.lcx,a.lcy); } },30);
+}
 function selTransformEnd(a){
+  if(a.asT){ clearInterval(a.asT); a.asT=0; }
+  if(a.mode==="selMove"&&a.tpg&&a.tpg!==a.pg&&S.sel) return selMoveToPage(a);
   const pg=a.pg, s=a.mode==="selScale"?(a.s||1):1; let dx=a.mode==="selMove"?(a.dx||0):0, dy=a.mode==="selMove"?(a.dy||0):0;
   if(s===1&&(Math.abs(dx)>=.5||Math.abs(dy)>=.5)&&!pg.bg){ const ax=S.sel&&S.sel.items.find(it=>Array.isArray(it.axisOrigin)&&it.axisCell>0);
     if(ax){ const c=ax.axisCell, o=ax.axisOrigin; dx=Math.round((o[0]+dx)/c)*c-o[0]; dy=Math.round((o[1]+dy)/c)*c-o[1]; a.dx=dx; a.dy=dy; } }
@@ -3381,6 +3408,20 @@ function selTransformEnd(a){
   const old=S.sel.items, ni=old.map(it=>{ const n=mapItem(it,s,a.bb[0],a.bb[1],dx,dy); const idx=pg.strokes.indexOf(it); if(idx>=0) pg.strokes[idx]=n; return n; });
   if(dropSelLoop()) redraw(pg); else redrawRect(pg,unionBB(old.concat(ni)));
   commitPage(pg,a.before); setSel(pg,ni);
+}
+function selMoveToPage(a){
+  const src=a.pg, dst=a.tpg, [ox,oy]=pageOffset(src,dst); src.hidden=null;
+  let dx=(a.dx||0)+ox, dy=(a.dy||0)+oy;
+  const old=S.sel.items, bb=unionBB(old)||a.bb, ph=pageH(dst), grows=growsAuto(dst)||(!!dst.noteGrow&&!dst.bg);
+  // stay on the sheet of the target page
+  if(bb){ const w=bb[2]-bb[0], hh=bb[3]-bb[1]; let nx=bb[0]+dx, ny=bb[1]+dy; nx=Math.max(4,Math.min(nx,W-4-w)); ny=Math.max(4,grows?ny:Math.min(ny,ph-4-hh)); dx=nx-bb[0]; dy=ny-bb[1]; }
+  const ax=old.find(it=>Array.isArray(it.axisOrigin)&&it.axisCell>0);
+  if(ax&&!dst.bg){ const c=ax.axisCell, o=ax.axisOrigin; dx=Math.round((o[0]+dx)/c)*c-o[0]; dy=Math.round((o[1]+dy)/c)*c-o[1]; }
+  const bSrc=a.before||src.strokes.slice(), bDst=dst.strokes.slice(), set=new Set(old); if(S.sel.loop) set.add(S.sel.loop);
+  const ni=old.map(it=>mapItem(it,1,0,0,dx,dy));
+  src.strokes=src.strokes.filter(it=>!set.has(it)); dst.strokes.push(...ni);
+  if(grows&&dst.noteGrow){ const b2=unionBB(ni); if(b2) extendNote(dst,b2[3]); }
+  redraw(src); redraw(dst); clearOverlay("live"); commitPages([[src,bSrc],[dst,bDst]]); S.sel=null; setSel(dst,ni);
 }
 function selReplace(fn){ const {pg,items}=S.sel, before=pg.strokes.slice(); dropSelLoop(); const ni=items.map(it=>{ const n=fn(it); const idx=pg.strokes.indexOf(it); if(idx>=0) pg.strokes[idx]=n; return n; }); redraw(pg); commitPage(pg,before); setSel(pg,ni); }
 function selRecolor(c){ selReplace(it=>{ if(it.t==="i") return it; const n=cloneItem(it); n.c=c; return n; }); }
@@ -3400,7 +3441,7 @@ function selDuplicate(){ if(!S.sel) return; const {pg}=S.sel, R=S.sel.region, it
 // the part of the sheet that is on screen, in sheet units
 function visRect(pg){ const er=pg.el.getBoundingClientRect(), sr=scroller.getBoundingClientRect(), k=er.width/W||1; const x0=(Math.max(er.left,sr.left)-er.left)/k, x1=(Math.min(er.right,sr.right)-er.left)/k, y0=(Math.max(er.top,sr.top)-er.top)/k, y1=(Math.min(er.bottom,sr.bottom)-er.top)/k; return [x0,y0,Math.max(x0,x1),Math.max(y0,y1)]; }
 function pasteClip(at){
-  if(!S.clip) return; const pg=at&&at.pg||(S.sel&&S.sel.pg)||currentPage(); if(!pg||!pg.el) return; ensureCanvas(pg);
+  if(!S.clip) return; const cp=currentPage(), pg=at&&at.pg||(S.sel&&S.sel.pg===cp?S.sel.pg:cp); if(!pg||!pg.el) return; ensureCanvas(pg);
   const c=S.clip; c.n=(c.n||0)+1;
   const bb=unionBB(c.items), v=visRect(pg), ph=pageH(pg), grows=growsAuto(pg)||(!!pg.noteGrow&&!pg.bg);
   // Same sheet and the original is on screen: a small step beside it, as before.
@@ -3433,7 +3474,13 @@ function typeWithKeyboard(){
   let y=cb+fs*.6; if(y<v0+20||y>v1-fs*3) y=v0+30;
   startText(pg,null,60,Math.max(8,y)); // called from a finger tap on the button: iPadOS shows the keyboard
 }
-let textEd=null;
+let textEd=null, textEd_moved=false;
+(()=>{ let t0=null;
+  pagesEl.addEventListener("touchstart",(e)=>{ const t=e.touches[0]; t0=t?{x:t.clientX,y:t.clientY,n:e.touches.length}:null; },{passive:true});
+  pagesEl.addEventListener("touchmove",(e)=>{ const t=e.touches[0]; if(t0&&t&&Math.hypot(t.clientX-t0.x,t.clientY-t0.y)>10) t0=null; },{passive:true});
+  pagesEl.addEventListener("touchend",(e)=>{ if(!textEd||!t0||t0.n!==1) return; if(e.target.closest&&e.target.closest("textarea, .tgrip, button, select, .selmenu, .ctxmenu")) return; if(e.cancelable) e.preventDefault(); },{passive:false});
+})();
+function kbdBtnState(){ const b=$("kbdBtn"); if(b){ b.setAttribute("aria-pressed",String(!!textEd)); b.textContent="⌨ "+KBT("kbd")+(textEd?" ✓":""); } }
 function textTap(a){ const it=hitAny(a.pg,a.x0,a.y0,tolU(a)*.5,["x"]); if(it) startText(a.pg,it); else startText(a.pg,null,a.x0,a.y0-curTxtFs()*.65);
   // with the stylus iPadOS shows Scribble (handwriting into the box) instead of the keyboard - say once how to get it
   if(a.pen){ try{ if(!localStorage.getItem("kritzelei.kbdHint")){ localStorage.setItem("kritzelei.kbdHint","1"); setTimeout(()=>toast(KBT("pen")),400); } }catch(e){} } }
@@ -3444,7 +3491,7 @@ function startText(pg,item,x,y){
   const ta=h("textarea",{class:"textedit",id:"textEdit",rows:"1",dir:"auto","aria-label":tt("text"),spellcheck:"true"}); ta.value=it.text;
   textEd={pg,orig:item,it,ta};
   if(item){ pg.hidden=new Set([item]); redraw(pg); }
-  pg.el.append(ta); positionTextEd();
+  pg.el.append(ta); textEd.grip=makeTextGrip(); pg.el.append(textEd.grip); textEd.origPg=pg; positionTextEd(); kbdBtnState();
   ta.addEventListener("input",()=>{
     positionTextEd();
     if(pg.noteGrow){
@@ -3452,19 +3499,36 @@ function startText(pg,item,x,y){
       extendNote(pg,it.y+ta.scrollHeight/Math.max(k,.0001)*(it.fs*k<16?(it.fs*k/16):1));
     }
   });
-  ta.addEventListener("blur",()=>{ setTimeout(()=>{ if(textEd&&textEd.ta===ta&&document.activeElement!==ta&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#opts"))) finishText(); },120); });
+  // the box is not closed when it loses focus: it closes with the Keyboard button, Escape or another tool
   ta.addEventListener("keydown",(e)=>{ if(e.key==="Escape"){ e.preventDefault(); finishText(); } });
   ta.focus();
 }
+// grip above the box being typed: drag it to move the box, also onto another page
+function makeTextGrip(){
+  const g=h("div",{class:"tgrip",role:"button","aria-label":"✥"},"✥"); let d=null;
+  g.addEventListener("pointerdown",(e)=>{ if(!textEd) return; e.preventDefault(); e.stopPropagation(); const r=textEd.pg.el.getBoundingClientRect(), k=r.width/W; d={id:e.pointerId,ox:(e.clientX-r.left)/k-textEd.it.x,oy:(e.clientY-r.top)/k-textEd.it.y}; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
+  g.addEventListener("pointermove",(e)=>{ if(!d||e.pointerId!==d.id||!textEd) return; e.preventDefault();
+    const t=pageAtClient(e.clientX,e.clientY)||textEd.pg; if(t!==textEd.pg){ textEd.pg=t; ensureCanvas(t); t.el.append(textEd.ta,g); }
+    const r=t.el.getBoundingClientRect(), k=r.width/W; textEd.it.x=clamp((e.clientX-r.left)/k-d.ox,0,W-40); textEd.it.y=Math.max(0,(e.clientY-r.top)/k-d.oy); positionTextEd(); });
+  const up=(e)=>{ if(d&&e.pointerId===d.id){ d=null; if(textEd) textEd.ta.focus({preventScroll:true}); } };
+  g.addEventListener("pointerup",up); g.addEventListener("pointercancel",up);
+  return g;
+}
 function positionTextEd(){
   if(!textEd) return; const {pg,it,ta}=textEd; const k=pg.el.getBoundingClientRect().width/W, fsCss=it.fs*k, sc=fsCss<16?fsCss/16:1;
+  if(textEd.grip){ const g=textEd.grip; g.style.left=(it.x*k-2)+"px"; g.style.top=(it.y*k-34)+"px"; }
   ta.style.left=it.x*k+"px"; ta.style.top=it.y*k+"px"; ta.style.fontSize=(fsCss/sc)+"px"; ta.style.width=(it.tw*k/sc)+"px"; ta.style.color=it.c; ta.style.fontFamily=it.fam==="callig"?(/^[0-9]$/.test(it.text||"")?"Caveat, Noteworthy, cursive":(CALLIG_FAMILIES[it.lang]||"Pacifico, Caveat, cursive")):txtFamily(it.ff); ta.style.fontWeight=String(it.fw||400); ta.style.fontStyle=it.fi?"italic":"normal"; ta.style.textDecoration=it.fu?"underline":"none"; ta.style.textAlign=it.fa==="c"?"center":it.fa==="r"?"right":"left"; ta.style.transform=sc<1?"scale("+sc+")":"";
   ta.style.height="auto"; ta.style.height=Math.max(it.fs*1.3*k/sc+2,ta.scrollHeight)+"px";
 }
 function finishText(){
-  if(!textEd) return; const {pg,orig,it,ta,fmt}=textEd; textEd=null;
-  const txt=ta.value.replace(/\s+$/,""); ta.remove(); pg.hidden=null;
-  if(orig){ const idx=pg.strokes.indexOf(orig); if(idx>=0){ const before=pg.strokes.slice(); if(!txt.trim()) pg.strokes.splice(idx,1); else if(txt!==orig.text||fmt){ const ni=cloneItem(fmt?it:orig); ni.text=txt; pg.strokes[idx]=ni; } commitPage(pg,before); } redraw(pg); }
+  if(!textEd) return; const {pg,orig,it,ta,fmt,grip,origPg}=textEd; textEd=null; if(grip) grip.remove(); kbdBtnState();
+  const txt=ta.value.replace(/\s+$/,""); ta.remove(); pg.hidden=null; if(origPg) origPg.hidden=null;
+  if(orig&&origPg&&origPg!==pg){ // moved onto another page while typing
+    const bS=origPg.strokes.slice(), bD=pg.strokes.slice(); origPg.strokes=origPg.strokes.filter(x=>x!==orig);
+    if(txt.trim()){ const ni=cloneItem(it); ni.text=txt; pg.strokes.push(ni); }
+    redraw(origPg); redraw(pg); commitPages([[origPg,bS],[pg,bD]]); return; }
+  if(orig&&(it.x!==orig.x||it.y!==orig.y)) textEd_moved=true;
+  if(orig){ const idx=pg.strokes.indexOf(orig); if(idx>=0){ const before=pg.strokes.slice(); if(!txt.trim()) pg.strokes.splice(idx,1); else if(txt!==orig.text||fmt||textEd_moved){ const ni=cloneItem(fmt||textEd_moved?it:orig); ni.text=txt; pg.strokes[idx]=ni; } textEd_moved=false; commitPage(pg,before); } redraw(pg); }
   else if(txt.trim()){ it.text=txt; commitAdd(pg,it); }
 }
 // a change in the format bar: applies to the box being typed and to new boxes

@@ -1,4 +1,4 @@
-# Kritzelei v42 — Doodles / Каракули / Kritzelei
+# Kritzelei v43 — Doodles / Каракули / Kritzelei
 
 **Free handwriting notebook for iPad** — write with Apple Pencil or a simple stylus. Works offline, no account, no ads, 15 languages.
 
@@ -215,3 +215,8 @@ Idea, concept and development: **Andrii Manoilo**, built with the help of AI.
 ## v42 — formatted typed text
 - Text tool (**T**) options: **font** (Rubik, Helvetica, Avenir, Georgia, Times, Courier, Noteworthy, Caveat), **size** in pt (8–72), **colour**, **Regular / Semibold / Bold**, **Italic**, **Underline**, **align** left / centre / right.
 - The format applies to the whole text box being typed (live, the keyboard stays open) and to every new box. Tapping an existing text loads its format into the bar; changes are saved and can be undone.
+
+## v43 — moving across pages
+- The on-screen keyboard for typed text stays open while scrolling; it only closes via the keyboard button.
+- The text box has a ✥ grip and can be dragged, also onto other pages; existing text can be dragged with the T tool.
+- Lasso selections can be dragged across pages (grid → PDF → grid) with auto-scroll; one undo restores everything.
