@@ -1,4 +1,4 @@
-# Kritzelei v43 — Doodles / Каракули / Kritzelei
+# Kritzelei v45 — Doodles / Каракули / Kritzelei
 
 **Free handwriting notebook for iPad** — write with Apple Pencil or a simple stylus. Works offline, no account, no ads, 15 languages.
 
@@ -220,3 +220,9 @@ Idea, concept and development: **Andrii Manoilo**, built with the help of AI.
 - The on-screen keyboard for typed text stays open while scrolling; it only closes via the keyboard button.
 - The text box has a ✥ grip and can be dragged, also onto other pages; existing text can be dragged with the T tool.
 - Lasso selections can be dragged across pages (grid → PDF → grid) with auto-scroll; one undo restores everything.
+
+## v44 — smart ink removed
+- The pen option "Auto: writing / drawing" and its functions (auto straightening on pen lift, automatic X/Y/Z axis recognition) are removed; the pen always behaves as with that option off.
+
+## v45 — axis recognition switch
+- Automatic X/Y/Z axis recognition is back with its own pen option "Recognize axes" (on by default, saved).

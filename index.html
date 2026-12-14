@@ -432,7 +432,7 @@ const SHAPE_KEYS=["circle","ellipse","rect","tri","arc","arrow","dim","adim"];
 const SHAPES_L=()=>SHAPE_KEYS.map(k=>[k,tt("sh_"+k)]);
 const SPINES=["#2747c4","#c2362b","#1d8a4b","#d98a00","#7a3fc0","#147f8a","#3b4a5e"];
 const ACC="#2747c4";
-const APP_VER="v43";
+const APP_VER="v45";
 const JSQR_URL="jsQR.min.js";
 const PDFJS_URL="pdf.min.js";
 const PDFJS_WORKER_URL="pdf.worker.min.js";
@@ -772,13 +772,14 @@ function strokePaths(s){
    serialize, erase, export and undo together rather than drifting as text nodes. */
 const AXIS_FONT='600 14px "Rubik",system-ui,sans-serif';
 const AXT_ALL={
-  ru:{nums:"Цифры на осях",numsHint:"Без галочки цифр нет: нажмите возле деления и впишите подпись только для него.",name:"Подпись оси",nameHint:"Любая буква или текст вместо X / Y / Z.",mark:"Подпись у деления",markHint:"Пустое поле убирает подпись.",cancel:"Отмена",ok:"Применить"},
-  uk:{nums:"Цифри на осях",numsHint:"Без галочки цифр немає: натисніть біля поділки й впишіть підпис лише для неї.",name:"Підпис осі",nameHint:"Будь-яка літера чи текст замість X / Y / Z.",mark:"Підпис біля поділки",markHint:"Порожнє поле прибирає підпис.",cancel:"Скасувати",ok:"Застосувати"},
-  de:{nums:"Zahlen an Achsen",numsHint:"Ohne Haken keine Zahlen: neben einen Teilstrich tippen und nur dort eine Beschriftung eintragen.",name:"Achsenbeschriftung",nameHint:"Beliebiger Buchstabe oder Text statt X / Y / Z.",mark:"Beschriftung am Teilstrich",markHint:"Leeres Feld entfernt die Beschriftung.",cancel:"Abbrechen",ok:"Übernehmen"},
-  en:{nums:"Numbers on axes",numsHint:"Unticked: no numbers - tap next to a tick and type a label just for it.",name:"Axis label",nameHint:"Any letter or text instead of X / Y / Z.",mark:"Label at tick",markHint:"An empty field removes the label.",cancel:"Cancel",ok:"Apply"}
+  ru:{auto:"Распознавать оси",autoHint:"Две пересекающиеся линии пером (горизонтальная и вертикальная) становятся осями X/Y, третья диагональная - осью Z.",nums:"Цифры на осях",numsHint:"Без галочки цифр нет: нажмите возле деления и впишите подпись только для него.",name:"Подпись оси",nameHint:"Любая буква или текст вместо X / Y / Z.",mark:"Подпись у деления",markHint:"Пустое поле убирает подпись.",cancel:"Отмена",ok:"Применить"},
+  uk:{auto:"Розпізнавати осі",autoHint:"Дві перехресні лінії пером (горизонтальна й вертикальна) стають осями X/Y, третя діагональна - віссю Z.",nums:"Цифри на осях",numsHint:"Без галочки цифр немає: натисніть біля поділки й впишіть підпис лише для неї.",name:"Підпис осі",nameHint:"Будь-яка літера чи текст замість X / Y / Z.",mark:"Підпис біля поділки",markHint:"Порожнє поле прибирає підпис.",cancel:"Скасувати",ok:"Застосувати"},
+  de:{auto:"Achsen erkennen",autoHint:"Zwei sich kreuzende Linien mit dem Stift (waagrecht und senkrecht) werden zu X/Y-Achsen, eine dritte schräge Linie zur Z-Achse.",nums:"Zahlen an Achsen",numsHint:"Ohne Haken keine Zahlen: neben einen Teilstrich tippen und nur dort eine Beschriftung eintragen.",name:"Achsenbeschriftung",nameHint:"Beliebiger Buchstabe oder Text statt X / Y / Z.",mark:"Beschriftung am Teilstrich",markHint:"Leeres Feld entfernt die Beschriftung.",cancel:"Abbrechen",ok:"Übernehmen"},
+  en:{auto:"Recognize axes",autoHint:"Two crossing pen lines (horizontal and vertical) become X/Y axes, a third diagonal line becomes the Z axis.",nums:"Numbers on axes",numsHint:"Unticked: no numbers - tap next to a tick and type a label just for it.",name:"Axis label",nameHint:"Any letter or text instead of X / Y / Z.",mark:"Label at tick",markHint:"An empty field removes the label.",cancel:"Cancel",ok:"Apply"}
 };
 const AXT=(k)=>(AXT_ALL[LANG]||AXT_ALL.en)[k];
 const axisNumsOn=()=>S.axisNums!==false;
+const axisAutoOn=()=>S.axisAuto!==false; // v45: own switch for axis recognition
 function axisGridCell(pg){
   const paper=pagePaper(pg);
   if(paper==="mm")return MM; // millimetre graph paper: one tiny square
@@ -1182,9 +1183,10 @@ Object.assign(I18N.de,{smartInkHint:"X/Y als Kreuz zeichnen, dann eine Diagonale
 Object.assign(I18N.uk,{calligHint:"Покращення окремих рукописних літер та цифр; ненадійні результати залишаються рукописними. Перетворені символи стираються звичайною гумкою."});
 Object.assign(I18N.en,{calligHint:"Beautify individual handwritten letters and digits, while keeping uncertain strokes. Recognized characters can be erased with the normal eraser."});
 Object.assign(I18N.de,{calligHint:"Einzelne handgeschriebene Buchstaben und Ziffern glätten. Unsichere Zeichen bleiben im Original. Die normale Radierfunktion entfernt auch erkannte Zeichen."});
-const S={txtPt:18,txtFont:"rubik",txtW:400,txtI:false,txtU:false,txtA:"l",calcPos:null,calcDeg:true,pick:null,snap:true,scanMode:"color",nb:null,pages:[],tool:"pen",penColor:PEN_COLORS[0],hlColor:HL_COLORS[0],penW:1,hlW:1,finger:false,penType:"pen",autoShape:true,smartInk:true,scratchErase:true,calligInk:false,custom:[],erMode:"whole",erSize:1,txtSize:1,shape:"circle",zoom:1,folder:"",query:"",undo:[],redo:[],lnLen:null,lnAng:null,fix:{dia:null,bw:null,bh:null},sel:null,clip:null,arc:null,baseW:880};
-const PREF_KEYS=["axisNums","penColor","hlColor","penW","hlW","finger","penType","autoShape","smartInk","scratchErase","custom","erMode","erSize","txtSize","txtPt","txtFont","txtW","txtI","txtU","txtA","shape","scanMode","snap","calcPos","calcDeg"];
+const S={txtPt:18,txtFont:"rubik",txtW:400,txtI:false,txtU:false,txtA:"l",calcPos:null,calcDeg:true,pick:null,snap:true,scanMode:"color",nb:null,pages:[],tool:"pen",penColor:PEN_COLORS[0],hlColor:HL_COLORS[0],penW:1,hlW:1,finger:false,penType:"pen",autoShape:true,smartInk:false,scratchErase:true,calligInk:false,custom:[],erMode:"whole",erSize:1,txtSize:1,shape:"circle",zoom:1,folder:"",query:"",undo:[],redo:[],lnLen:null,lnAng:null,fix:{dia:null,bw:null,bh:null},sel:null,clip:null,arc:null,baseW:880};
+const PREF_KEYS=["axisAuto","axisNums","penColor","hlColor","penW","hlW","finger","penType","autoShape","scratchErase","custom","erMode","erSize","txtSize","txtPt","txtFont","txtW","txtI","txtU","txtA","shape","scanMode","snap","calcPos","calcDeg"];
 try{ const pref=JSON.parse(localStorage.getItem("kritzelei.prefs")||"{}"); for(const k of PREF_KEYS) if(pref[k]!==undefined) S[k]=pref[k]; }catch(e){}
+S.smartInk=false; // v44: "Auto: Schreiben / Zeichnen" removed
 function savePrefs(){ try{ const o={}; for(const k of PREF_KEYS) o[k]=S[k]; localStorage.setItem("kritzelei.prefs",JSON.stringify(o)); }catch(e){} }
 loadClip();
 const dirty=new Set(); let metaDirty=false, saveT=null, saving=false, saveAgain=false;
@@ -1572,7 +1574,7 @@ function widthRow(kind){
 }
 function numField(id,label,unit,val,on){ const inp=h("input",{type:"text",id,inputmode:"decimal",autocomplete:"off",placeholder:tt("any")}); inp.value=val==null?"":fmt1(val,2); inp.addEventListener("input",()=>on(inp.value)); return [h("label",{for:id},label),inp,h("span",{class:"unit"},unit)]; }
 const HINTS={
-  pen:()=>S.smartInk?tt("smartInkHint"):(S.autoShape?tt("h_pen"):""),
+  pen:()=>S.autoShape?tt("h_pen"):"",
   hl:()=>tt("h_hl"),
   ln:()=>tt("h_ln"),
   lasso:()=>tt("h_lasso"),
@@ -1648,10 +1650,9 @@ function renderOptsInner(o){
   }
   if(t==="pen"&&S.clip) o.append(h("button",{class:"btn sm",type:"button",onclick:()=>pasteClip()},tt("paste")));
   if(t==="pen"){
-    const smart=h("input",{type:"checkbox",id:"smartInk", "aria-label":tt("smartInk")});
-    smart.checked=!!S.smartInk;
-    smart.onchange=()=>{ S.smartInk=smart.checked; savePrefs(); renderOpts(); };
-    o.append(h("label",{class:"tog smart-mode",title:tt("smartInkHint")},smart,tt("smartInk")));
+    const aa=h("input",{type:"checkbox",id:"axisAutoTog","aria-label":AXT("auto")}); aa.checked=axisAutoOn();
+    aa.onchange=()=>{ S.axisAuto=aa.checked; savePrefs(); renderOpts(); };
+    o.append(h("label",{class:"tog smart-mode",title:AXT("autoHint")},aa,AXT("auto")));
     const scratch=h("input",{type:"checkbox",id:"scratchErase","aria-label":tt("scratchErase")});
     scratch.checked=!!S.scratchErase;
     scratch.onchange=()=>{S.scratchErase=scratch.checked;savePrefs();renderOpts();};
@@ -1660,7 +1661,7 @@ function renderOptsInner(o){
     an.onchange=()=>{ S.axisNums=an.checked; savePrefs(); for(const pg of S.pages) if(pg.ctx) redraw(pg); toast(an.checked?AXT("nums"):AXT("numsHint")); };
     o.append(h("label",{class:"tog smart-mode",title:AXT("numsHint")},an,AXT("nums")));
     // Existing hold-to-straighten option remains unchanged when smart mode is off.
-    if(!S.smartInk){ const cb=h("input",{type:"checkbox",id:"autoShape"}); cb.checked=!!S.autoShape; cb.onchange=()=>{ S.autoShape=cb.checked; savePrefs(); renderOpts(); }; o.append(h("label",{class:"tog"},cb,tt("straighten"))); }
+    { const cb=h("input",{type:"checkbox",id:"autoShape"}); cb.checked=!!S.autoShape; cb.onchange=()=>{ S.autoShape=cb.checked; savePrefs(); renderOpts(); }; o.append(h("label",{class:"tog"},cb,tt("straighten"))); }
   }
   let hint=t==="shape"?SHAPE_HINT[S.shape]:(HINTS[t]?HINTS[t]():"");
   if(t==="an") o.append(h("span",{class:"hint",id:"anHint"}),h("button",{class:"btn sm",type:"button",onclick:()=>clearMeasure()},tt("newMeasure")));
@@ -2407,7 +2408,7 @@ function tryExtendArrow(pg,it){
   return false;
 }
 function snapAxes(pg,latest){
-  if(!S.smartInk||!pg||!latest||!pg.strokes.includes(latest))return false;
+  if(!axisAutoOn()||!pg||!latest||!pg.strokes.includes(latest))return false;
   // Z is tested against every existing XY system, independently of stroke
   // shape and the current stylus mode. This also accepts arrow-shaped ink.
   if(tryAttachZAxis(pg,latest))return true;
@@ -2563,7 +2564,7 @@ function smartInkEnd(a){
   const s=a.stroke,pg=a.pg,points=inkPoints(s);
   if(points.length<2) return s;
   if(S.scratchErase&&scratchErase(a,points)) return null; // deliberate scratch, independent from calligraphy
-  if(!S.smartInk)return s; // separate scratch switch does not activate geometry
+  if(!S.smartInk)return s; // v44: the auto mode is removed - only scratch erasing remains
   const bb=bbox(s),width=bb[2]-bb[0],height=bb[3]-bb[1],diag=Math.hypot(width,height);
   const now=performance.now(),prev=lastSmartInk;
   const remember=(item,ink)=>{lastSmartInk={pid:pg.id,when:now,ink,end:points[points.length-1],bb};return item;};
@@ -2867,7 +2868,7 @@ function endPointer(e){
       if(!up&&!a.rec&&a.stroke.p.length<6) return;
       // In handwriting mode, preserve actual letter strokes; shape correction
       // and destructive gestures must not run on the same contact.
-      let it=up&&(S.smartInk||S.scratchErase)&&S.tool==="pen"?smartInkEnd(a):a.rec||a.stroke;
+      let it=up&&S.scratchErase&&S.tool==="pen"?smartInkEnd(a):a.rec||a.stroke;
       if(it&&up&&S.tool==="pen"&&tryExtendArrow(a.pg,it)) return; // drawn on from an arrow tip: the arrow got longer
       if(it){
         if(up&&S.tool==="pen"&&!a.rec){
@@ -2875,11 +2876,11 @@ function endPointer(e){
           markEqualCandidate(a.stroke,it,a.pg);
         }
         commitAdd(a.pg,it);
-        if(up&&S.smartInk) snapAxes(a.pg,it);
+        if(up&&S.tool==="pen"&&axisAutoOn()&&snapAxes(a.pg,it)) return;
         if(up&&S.tool==="pen"&&!a.rec) tryAutoAreaSelect(a.pg,a.stroke,it);
       } return;
     }
-    case "line": { const p=a.stroke.p; if(p.length<6||Math.hypot(p[3]-p[0],p[4]-p[1])<3) return; if(up&&tryExtendArrow(a.pg,a.stroke)) return; commitAdd(a.pg,a.stroke); if(up&&S.smartInk) snapAxes(a.pg,a.stroke); return; }
+    case "line": { const p=a.stroke.p; if(p.length<6||Math.hypot(p[3]-p[0],p[4]-p[1])<3) return; if(up&&tryExtendArrow(a.pg,a.stroke)) return; commitAdd(a.pg,a.stroke); if(up&&axisAutoOn()) snapAxes(a.pg,a.stroke); return; }
     case "shape": shapeEnd(a); return;
     case "arc2": arc2End(a); return;
     case "erase": commitPage(a.pg,a.before); return;
@@ -2921,7 +2922,7 @@ function addStrokePt(a,e){
   extendNote(a.pg,y);
   if(Math.hypot(x-a.anchor[0],y-a.anchor[1])>3){ a.anchor=[x,y]; armHold(a); }
 }
-function armHold(a){ clearTimeout(a.holdT); if(S.smartInk&&S.tool==="pen") return; if(!S.autoShape&&S.tool!=="hl") return; a.holdT=setTimeout(()=>{ if(act!==a||a.rec) return; const r=recognize(a.stroke,a.pg); if(r){ a.rec=r; vibrate(); drawLive(); } },520); }
+function armHold(a){ clearTimeout(a.holdT); if(!S.autoShape&&S.tool!=="hl") return; a.holdT=setTimeout(()=>{ if(act!==a||a.rec) return; const r=recognize(a.stroke,a.pg); if(r){ a.rec=r; vibrate(); drawLive(); } },520); }
 
 /* ---- line ---- */
 function lineStart(a){ a.mode="line"; a.mg={}; a.endSnap=null; a.stroke={t:"p",c:S.penColor,w:PEN_W[S.penW],p:[]}; const sn=snapPt(a.pg,a.x0,a.y0), g=sn?null:snapStart(a.pg,a.x0,a.y0); const s=sn||(g&&g.pt)||[a.x0,a.y0]; a.stroke.p.push(a.x0,a.y0,.5,a.x0,a.y0,.5); a.s0=s; a.s0Snap=null; a.baseStartSnap=g; a.startSnapped=!!sn; a.lenMm=0; a.deg=0; if(S.lnLen!==null) lineMove(a,a.x0+1,a.y0); drawLiveSoon(); }
