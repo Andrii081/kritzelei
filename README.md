@@ -1,4 +1,4 @@
-# Kritzelei v45 — Doodles / Каракули / Kritzelei
+# Kritzelei v47 — Doodles / Каракули / Kritzelei
 
 **Free handwriting notebook for iPad** — write with Apple Pencil or a simple stylus. Works offline, no account, no ads, 15 languages.
 
@@ -226,3 +226,10 @@ Idea, concept and development: **Andrii Manoilo**, built with the help of AI.
 
 ## v45 — axis recognition switch
 - Automatic X/Y/Z axis recognition is back with its own pen option "Recognize axes" (on by default, saved).
+
+## v46 — search
+- Magnifier in the top bar: finds typed text and the text of inserted PDF pages (marks on the pages, ▲ ▼, counter).
+- PDF text is stored when a PDF is inserted; for older PDF pages use "Load PDF text" in the search row and pick the same PDF.
+
+## v47 — safer scratch erasing
+- Underlines / strike-throughs (once or there-and-back) never erase; a stroke is erased only when the scribble crosses it at 2 different places in 2 different passes.
